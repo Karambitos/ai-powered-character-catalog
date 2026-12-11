@@ -1,35 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
 import CssBaseline from '@mui/material/CssBaseline'
 import Typography from '@mui/material/Typography'
-import { fetchCharacters } from './api'
 import CharacterGrid from './components/CharacterGrid'
-import type { Character } from './types'
-
-type State =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'success'; characters: Character[] }
+import CharacterSearch from './components/CharacterSearch'
+import { useCharacters } from './hooks/useCharacters'
 
 export default function App() {
-  const [state, setState] = useState<State>({ status: 'loading' })
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    fetchCharacters(controller.signal)
-      .then((characters) => setState({ status: 'success', characters }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        console.error('Failed to load characters', error)
-        setState({ status: 'error' })
-      })
-
-    return () => controller.abort()
-  }, [])
+  const [query, setQuery] = useState('')
+  const { state, retry } = useCharacters(query)
 
   return (
     <>
@@ -39,6 +22,8 @@ export default function App() {
           Character Catalog
         </Typography>
 
+        <CharacterSearch value={query} onChange={setQuery} />
+
         {state.status === 'loading' && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
             <CircularProgress aria-label="Loading characters" />
@@ -46,12 +31,27 @@ export default function App() {
         )}
 
         {state.status === 'error' && (
-          <Alert severity="error">
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={retry}>
+                Retry
+              </Button>
+            }
+          >
             Failed to load characters. Please try again later.
           </Alert>
         )}
 
-        {state.status === 'success' && <CharacterGrid characters={state.characters} />}
+        {state.status === 'success' && state.characters.length === 0 && (
+          <Alert severity="info">
+            {state.query ? 'No characters found' : 'No characters available'}
+          </Alert>
+        )}
+
+        {state.status === 'success' && state.characters.length > 0 && (
+          <CharacterGrid characters={state.characters} />
+        )}
       </Container>
     </>
   )

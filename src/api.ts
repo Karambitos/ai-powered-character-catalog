@@ -19,8 +19,28 @@ function isCharacter(value: unknown): value is Character {
   )
 }
 
-export async function fetchCharacters(signal?: AbortSignal): Promise<Character[]> {
-  const response = await fetch(CHARACTERS_URL, { signal })
+interface FetchCharactersOptions {
+  name?: string
+  signal?: AbortSignal
+}
+
+export async function fetchCharacters({
+  name,
+  signal,
+}: FetchCharactersOptions = {}): Promise<Character[]> {
+  const url = new URL(CHARACTERS_URL)
+  const trimmedName = name?.trim()
+  if (trimmedName) {
+    url.searchParams.set('name', trimmedName)
+  }
+
+  const response = await fetch(url.href, { signal })
+
+  // The API answers 404 when no character matches the name filter.
+  if (trimmedName && response.status === 404) {
+    console.warn(`No characters found for name "${trimmedName}" (HTTP 404: ${url.href})`)
+    return []
+  }
 
   if (!response.ok) {
     throw new Error(`Request failed with status ${response.status}`)

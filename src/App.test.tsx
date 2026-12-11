@@ -1,17 +1,38 @@
 import { StrictMode } from 'react'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { characterPage, characters, jsonResponse } from './testFixtures'
+import {
+  characterPage,
+  characters,
+  jsonResponse,
+  notFoundResponse,
+  rickCharacters,
+  rickSearchPage,
+} from './testFixtures'
+
+const CHARACTERS_URL = 'https://rickandmortyapi.com/api/character'
+
+function searchFor(name: string) {
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search by name' }), {
+    target: { value: name },
+  })
+}
+
+function requestedUrls(fetchMock: { mock: { calls: unknown[][] } }) {
+  return fetchMock.mock.calls.map(([url]) => url)
+}
 
 const statusLabels = { Alive: 'Alive', Dead: 'Dead', unknown: 'Unknown' } as const
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -96,5 +117,232 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('progressbar', { name: 'Loading characters' })).toBeTruthy()
     expect(console.error).not.toHaveBeenCalled()
+  })
+
+  describe('search', () => {
+    it('shows the search field above the catalog', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(characterPage)))
+      render(<App />)
+
+      const search = screen.getByRole('searchbox', { name: 'Search by name' })
+      const [firstCard] = await screen.findAllByRole('article')
+      expect(
+        search.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('shows only the characters returned for the name', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(characterPage))
+        .mockResolvedValueOnce(jsonResponse(rickSearchPage))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+
+      await screen.findByRole('heading', { name: 'Adjudicator Rick' })
+      const cards = screen.getAllByRole('article')
+      expect(cards).toHaveLength(rickCharacters.length)
+      expect(requestedUrls(fetchMock)).toEqual([CHARACTERS_URL, `${CHARACTERS_URL}?name=Rick`])
+    })
+
+    it('debounces typing and sends one search request after 300 ms', async () => {
+      vi.useFakeTimers()
+      const fetchMock = vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(jsonResponse(url.includes('name=') ? rickSearchPage : characterPage)),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+
+      for (const value of ['R', 'Ri', 'Ric', 'Rick']) {
+        searchFor(value)
+        await act(() => vi.advanceTimersByTimeAsync(100))
+      }
+      await act(() => vi.advanceTimersByTimeAsync(199))
+      expect(requestedUrls(fetchMock)).toEqual([CHARACTERS_URL])
+
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(requestedUrls(fetchMock)).toEqual([CHARACTERS_URL, `${CHARACTERS_URL}?name=Rick`])
+    })
+
+    it('shows the loading indicator while the search request is pending', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(characterPage))
+        .mockReturnValueOnce(new Promise<Response>(() => {}))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+
+      expect(await screen.findByRole('progressbar', { name: 'Loading characters' })).toBeTruthy()
+      expect(screen.queryByRole('article')).toBeNull()
+    })
+
+    it('shows "No characters found" and no error when nothing matches', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(jsonResponse(characterPage)).mockResolvedValueOnce(notFoundResponse()),
+      )
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('zzzqqq')
+
+      const message = await screen.findByText('No characters found')
+      expect(message.closest('[role="alert"]')?.className).toContain('Info')
+      expect(screen.queryByText(/Failed to load characters/)).toBeNull()
+      expect(screen.queryByRole('article')).toBeNull()
+      expect(console.warn).toHaveBeenCalled()
+      expect(console.error).not.toHaveBeenCalled()
+    })
+
+    it('shows the error alert, not "No characters found", when the search request fails', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(jsonResponse(characterPage))
+          .mockResolvedValueOnce(jsonResponse({}, 500)),
+      )
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+
+      const alert = await screen.findByText(/Failed to load characters/)
+      expect(alert).toBeTruthy()
+      expect(screen.queryByText('No characters found')).toBeNull()
+      expect(console.error).toHaveBeenCalled()
+    })
+
+    it('shows the first 20 characters again after the field is cleared', async () => {
+      const fetchMock = vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(jsonResponse(url.includes('name=') ? rickSearchPage : characterPage)),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+      await screen.findByRole('heading', { name: 'Adjudicator Rick' })
+
+      searchFor('')
+      await screen.findByRole('heading', { name: characters[19].name })
+      expect(screen.getAllByRole('article')).toHaveLength(20)
+      expect(requestedUrls(fetchMock)).toEqual([
+        CHARACTERS_URL,
+        `${CHARACTERS_URL}?name=Rick`,
+        CHARACTERS_URL,
+      ])
+    })
+
+    it('ignores a stale response that resolves after the query changed', async () => {
+      vi.useFakeTimers()
+      let resolveStale!: (response: Response) => void
+      // The first request ignores the abort signal, so it can still resolve after cleanup.
+      const fetchMock = vi
+        .fn()
+        .mockReturnValueOnce(new Promise<Response>((resolve) => (resolveStale = resolve)))
+        .mockReturnValueOnce(new Promise<Response>(() => {}))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+
+      searchFor('Rick')
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+
+      await act(async () => resolveStale(jsonResponse(characterPage)))
+
+      expect(screen.queryAllByRole('article')).toHaveLength(0)
+      expect(screen.getByRole('progressbar', { name: 'Loading characters' })).toBeTruthy()
+    })
+
+    it('retries the same search after an error when Retry is clicked', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(characterPage))
+        .mockResolvedValueOnce(jsonResponse({}, 500))
+        .mockResolvedValueOnce(jsonResponse(rickSearchPage))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+      await screen.findByRole('heading', { name: 'Adjudicator Rick' })
+      expect(screen.queryByText(/Failed to load characters/)).toBeNull()
+      expect(requestedUrls(fetchMock)).toEqual([
+        CHARACTERS_URL,
+        `${CHARACTERS_URL}?name=Rick`,
+        `${CHARACTERS_URL}?name=Rick`,
+      ])
+    })
+
+    it('shows the loading indicator, not stale results, while the debounce is pending', async () => {
+      vi.useFakeTimers()
+      const fetchMock = vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(jsonResponse(url.includes('name=') ? rickSearchPage : characterPage)),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(screen.getAllByRole('article')).toHaveLength(20)
+
+      searchFor('Rick')
+
+      expect(screen.getByRole('progressbar', { name: 'Loading characters' })).toBeTruthy()
+      expect(screen.queryAllByRole('article')).toHaveLength(0)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(screen.getAllByRole('article')).toHaveLength(rickCharacters.length)
+    })
+
+    it('keeps the results when only surrounding whitespace changes', async () => {
+      vi.useFakeTimers()
+      const fetchMock = vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(jsonResponse(url.includes('name=') ? rickSearchPage : characterPage)),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+      searchFor('Rick')
+      await act(() => vi.advanceTimersByTimeAsync(300))
+
+      searchFor('Rick ')
+
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.getAllByRole('article')).toHaveLength(rickCharacters.length)
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('retries the initial load after an error when Retry is clicked', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({}, 500))
+      .mockResolvedValueOnce(jsonResponse(characterPage))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findAllByRole('article')).toHaveLength(20)
+    expect(requestedUrls(fetchMock)).toEqual([CHARACTERS_URL, CHARACTERS_URL])
+  })
+
+  it('shows "No characters available", not "No characters found", for an empty catalog', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ ...characterPage, results: [] })))
+    render(<App />)
+
+    expect(await screen.findByText('No characters available')).toBeTruthy()
+    expect(screen.queryByText('No characters found')).toBeNull()
   })
 })
