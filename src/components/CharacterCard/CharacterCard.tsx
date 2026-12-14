@@ -16,40 +16,43 @@ export default function CharacterCard({ character, onSelect }: CharacterCardProp
   const { name, image, status, species } = character
 
   return (
-    <Card component="article" sx={{ height: '100%' }}>
-      <CardActionArea
-        onClick={() => onSelect(character)}
-        // ButtonBase centers its content; keep the card layout top-aligned and full-width.
-        sx={{
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'stretch',
-          justifyContent: 'flex-start',
-        }}
-      >
-        <CardMedia
-          component="img"
-          image={image}
-          alt={name}
-          loading="lazy"
-          sx={{ aspectRatio: '1 / 1' }}
-        />
-        <CardContent>
-          <Typography component="h2" variant="h6" gutterBottom>
+    // The card is the containing block for the button's overlays, so the whole card stays clickable.
+    <Card component="article" sx={{ height: '100%', position: 'relative' }}>
+      <CardMedia
+        component="img"
+        image={image}
+        alt={name}
+        loading="lazy"
+        sx={{ aspectRatio: '1 / 1' }}
+      />
+      <CardContent>
+        {/* The button sits inside the heading, not around it: content of a button is
+            presentational, so a wrapped h2 would drop out of screen-reader heading navigation. */}
+        <Typography component="h2" variant="h6" gutterBottom>
+          <CardActionArea
+            onClick={() => onSelect(character)}
+            sx={{
+              // A static button lets its hover, focus and ripple layers fill the card,
+              // and the ::after layer stretches the click target over the card.
+              position: 'static',
+              font: 'inherit',
+              letterSpacing: 'inherit',
+              '&::after': { content: '""', position: 'absolute', inset: 0 },
+            }}
+          >
             {name}
-          </Typography>
-          <Chip
-            label={statusLabel[status]}
-            color={statusColor[status] ?? 'default'}
-            size="small"
-            sx={{ mb: 1 }}
-          />
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Species: {species}
-          </Typography>
-        </CardContent>
-      </CardActionArea>
+          </CardActionArea>
+        </Typography>
+        <Chip
+          label={statusLabel[status]}
+          color={statusColor[status] ?? 'default'}
+          size="small"
+          sx={{ mb: 1 }}
+        />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Species: {species}
+        </Typography>
+      </CardContent>
     </Card>
   )
 }

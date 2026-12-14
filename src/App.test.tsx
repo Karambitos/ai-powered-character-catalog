@@ -28,8 +28,7 @@ function requestedUrls(fetchMock: { mock: { calls: unknown[][] } }) {
 const statusLabels = { Alive: 'Alive', Dead: 'Dead', unknown: 'Unknown' } as const
 
 async function openDetails(name: string) {
-  const heading = await screen.findByRole('heading', { name })
-  fireEvent.click(heading.closest('button') as HTMLElement)
+  fireEvent.click(await screen.findByRole('button', { name }))
   return screen.findByRole('dialog', { name })
 }
 

@@ -533,8 +533,22 @@ Before any code change, add a `## Feature 4` section to `NOTES.md` after Feature
 9. Stop only the dev server I started.
 
 ##### Decisions / assumptions
-- `CardActionArea` puts `h2` inside a `<button>`. This is the MUI demo pattern, but strict HTML does not allow headings inside buttons. The button's accessible name is the card text (name, status, species).
+- `CardActionArea` sits inside `h2`, not around it, so the heading stays in screen-reader heading navigation. The button's accessible name is the character name. A `::after` layer stretches the click target over the whole card.
 - The name appears once, in the dialog title. There is no separate "Name" row.
 - Origin and Location show only `name`, without links.
 - The dialog does not close itself when the search changes. The modal blocks the search field while it is open.
 - No commit unless requested.
+
+### Code review
+
+`/code-review` перевірив незакомічені зміни і знайшов 1 проблему.
+
+1. **Important.** `src/components/CharacterCard/CharacterCard.tsx:20`: `CardActionArea` рендериться як `<button>` і обгортає всю картку, разом із зображенням і `h2`. Вміст кнопки presentational, тому `h2` випадає з навігації screen reader по заголовках. Accessible name кнопки складається з alt зображення, заголовка, chip і species, тому ім'я персонажа звучить двічі. Reviewer запропонував два варіанти: (1) винести `h2` за межі кнопки; (2) дати кнопці короткий `aria-label` і `alt=""` на зображенні. Рішення: виправити варіантом 1.
+
+### After review
+
+- Виправити знахідку варіантом 1: `h2` не всередині кнопки.
+
+### Browser check
+
+None
