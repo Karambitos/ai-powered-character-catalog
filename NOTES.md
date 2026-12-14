@@ -411,3 +411,130 @@ Before any code change, add a `## Feature 3` section to `NOTES.md` after Feature
 - Сам спалах на повільному завантаженні; перевірено лише, що script ставить клас до завантаження bundle.
 - Вузька ширина вікна, коли рядок заголовка переноситься; скриншоти лише при ширині 1440 px.
 - Контраст за WCAG не вимірювався.
+
+## Feature 4
+
+### Prompt
+
+Додай модальне вікно з детальною інформацією про персонажа Rick and Morty, яке відкривається після кліку на картку.
+
+Використовуй компоненти з Material UI, наявні компоненти проєкту та дані Rick and Morty REST API.
+
+У модальному вікні покажи:
+
+- Image
+- Name
+- Status
+- Species
+- Type
+- Gender
+- Origin
+- Location
+
+Готово, коли:
+
+- Клік на картку відкриває модальне вікно з інформацією про вибраного персонажа.
+- Модальне вікно закривається кнопкою Close, клавішею Escape та кліком поза вікном.
+- У модальному вікні немає undefined, null та порожніх полів.
+- Поля без значень не відображаються.
+- Після закриття одного персонажа та відкриття іншого відображаються актуальні дані.
+- Модальне вікно коректно відображається у світлій і темній темах.
+- Пошук персонажів та перемикання теми продовжують працювати.
+- Усі тексти інтерфейсу англійською мовою.
+
+Використовуй наявну структуру src/components/CharacterCard/ як зразок для нового компонента CharacterDetailsDialog.
+
+Використовуй уже отримані дані персонажа з API, якщо вони містять усю необхідну інформацію. Не роби зайвих API-запитів.
+
+Додай автоматизовані тести для відкриття, закриття модального вікна, відображення даних та відсутності порожніх полів. Використовуй наявну тестову інфраструктуру.
+
+Перевір результат у браузері: відкрий картку, перевір дані, закрий вікно кожним із трьох способів, відкрий іншого персонажа та перевір обидві теми. Покажи, що перевірив, що побачив і чого не перевірив.
+Якщо в консолі є помилки, наведи їх.
+
+Перед планом спитай мене про все, що незрозуміло.
+Після затвердження плану спершу створи в NOTES.md розділ «Feature 4» з підрозділами Prompt, Plan changes і Plan.
+У Prompt встав цей промпт без змін.
+У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Plan: Feature 4 — Character details dialog
+
+##### Context
+Clicking a character card opens an MUI dialog with the character's details: Image, Name, Status, Species, Type, Gender, Origin, Location. The list response of `GET /api/character` already contains all these fields, so the dialog uses the loaded data and makes no extra API requests. At the moment, `Character` in `src/types.ts` and `isCharacter` in `src/api.ts` know only `id`, `name`, `status`, `species` and `image`. No new dependencies.
+
+User decisions:
+- The API value `"unknown"` is a real value. It is shown as "Unknown". Only empty strings, whitespace, `null` and missing values are hidden.
+- Lenient validation of the new fields. The core fields stay strict. If a new field is missing or has the wrong type, the catalog still loads and the dialog hides that field.
+- The card becomes clickable through `CardActionArea`.
+- Browser check in Chrome (Claude in Chrome).
+
+##### Step 0 — NOTES.md
+Before any code change, add a `## Feature 4` section to `NOTES.md` after Feature 3. It has the subsections `### Prompt` (the prompt verbatim), `### Plan changes` (a Ukrainian list of requested plan changes, or `None`) and `### Plan` (this approved plan with headings shifted three levels down: `#` → `####`, `##` → `#####`).
+
+##### Step 1 — Types (`src/types.ts`)
+- Add `export interface CharacterPlace { name: string }`.
+- Extend `Character` with the optional fields `type?: string`, `gender?: string`, `origin?: CharacterPlace` and `location?: CharacterPlace`. The fields keep the API shape. `url` is not stored because it is not used.
+
+##### Step 2 — API parsing (`src/api.ts`)
+- Replace the `isCharacter` type guard with `toCharacter(value: unknown): Character | null`. It checks the core fields exactly as now. It copies `type` and `gender` only if they are strings, and `origin` and `location` only if they are objects with a string `name`. Other API fields (`episode`, `url`, `created`) are dropped.
+- If any result has invalid core fields, `fetchCharacters` still throws `Unexpected response format`, as it does now.
+
+##### Step 3 — Shared status display
+- Move `statusColor` and `statusLabel` from `CharacterCard.tsx` to `src/characterStatus.ts`, so the card and the dialog show the same chip. The card looks the same as before.
+
+##### Step 4 — Card (`src/components/CharacterCard/CharacterCard.tsx`)
+- New prop `onSelect: (character: Character) => void`.
+- Wrap `CardMedia` and `CardContent` in `CardActionArea` with `onClick={() => onSelect(character)}` and `sx={{ height: '100%' }}`. `<Card component="article">` and `h2` do not change.
+- `CharacterGrid` gets the `onSelect` prop and passes it to each card.
+
+##### Step 5 — Dialog (`src/components/CharacterDetailsDialog/`)
+- `CharacterDetailsDialog.tsx` and `index.ts`, following the `CharacterCard/` structure.
+- Props: `character: Character | null`, `open: boolean`, `onClose: () => void`.
+- MUI `Dialog` (`fullWidth`, `maxWidth="xs"`, `aria-labelledby` → title id). `onClose` handles Escape and backdrop clicks (MUI default).
+- `DialogTitle` shows the name. `DialogContent` shows the image (`alt` = name, square) and a `<dl>` with the rows Status (chip), Species, Type, Gender, Origin (`origin.name`), Location (`location.name`). `DialogActions` has a "Close" button.
+- A helper `hasValue(value?: string)` (`value?.trim()` is not empty) builds the row list. A row without a value is not rendered, so the text "undefined" or "null" and empty labels cannot appear.
+- Colors come only from the theme (`Paper`, `text.secondary`), so the dialog follows the light and dark themes.
+
+##### Step 6 — App state (`src/App.tsx`)
+- `const [selected, setSelected] = useState<Character | null>(null)` and `const [dialogOpen, setDialogOpen] = useState(false)`.
+- `onSelect` sets the character and opens the dialog. `onClose` sets only `dialogOpen = false`. The last character stays in place during the close animation, so the content does not flash empty. The next `onSelect` replaces it, so a second character always shows its own data.
+- Search and theme code do not change.
+
+##### Step 7 — Tests (Vitest + Testing Library, existing setup, no new deps)
+- `src/testFixtures.ts`: add `type`, `gender`, `origin` and `location` to the fixtures. Include a character with an empty `type` and one with the value `unknown`.
+- New `src/components/CharacterDetailsDialog/CharacterDetailsDialog.test.tsx`:
+  1. Shows a dialog named after the character, with the image (`src`, `alt`) and all fields.
+  2. Hides the Type row when `type` is `""` or whitespace. Hides rows for missing `gender`, `origin` and `location`. The dialog text contains no "undefined" or "null".
+  3. Shows "Unknown" for status `unknown` and the `unknown` origin as it is.
+  4. The Close button, Escape and a backdrop click each call `onClose`.
+  5. `open={false}` renders no dialog.
+- `src/api.test.ts`: the new fields are parsed. A missing or wrong-type new field does not break the response and is dropped. A broken core field still throws.
+- `src/App.test.tsx`:
+  1. A card click opens the dialog with that character's data, and `fetch` is still called only once.
+  2. The dialog closes with Close, with Escape and with a backdrop click (three cases).
+  3. Open character A, close it, open character B: the dialog shows B's data and no A data.
+  4. Existing search and theme tests pass unchanged. If needed, I adjust only the queries that the card's new button role affects.
+
+##### Step 8 — Verification
+1. `pnpm test`, `pnpm build`.
+2. Start `pnpm dev` in the background and open it in a new Chrome tab.
+3. Click Rick Sanchez. Compare the dialog data with the API response. Check that Type is hidden (empty for Rick).
+4. Close with Close, open again, close with Escape, open again, close with a backdrop click.
+5. Open a character with a non-empty Type (for example, Abradolf Lincler) and one with origin `unknown` (Morty). Check that the data is current.
+6. Repeat with the dialog open in the light and dark themes (screenshots).
+7. Search "Rick", open a card from the results, and toggle the theme after the dialog closes.
+8. Read the console messages and report errors and warnings verbatim.
+9. Stop only the dev server I started.
+
+##### Decisions / assumptions
+- `CardActionArea` puts `h2` inside a `<button>`. This is the MUI demo pattern, but strict HTML does not allow headings inside buttons. The button's accessible name is the card text (name, status, species).
+- The name appears once, in the dialog title. There is no separate "Name" row.
+- Origin and Location show only `name`, without links.
+- The dialog does not close itself when the search changes. The modal blocks the search field while it is open.
+- No commit unless requested.

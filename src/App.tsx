@@ -6,14 +6,24 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
 import CssBaseline from '@mui/material/CssBaseline'
 import Typography from '@mui/material/Typography'
+import CharacterDetailsDialog from './components/CharacterDetailsDialog'
 import CharacterGrid from './components/CharacterGrid'
 import CharacterSearch from './components/CharacterSearch'
 import ThemeToggle from './components/ThemeToggle'
 import { useCharacters } from './hooks/useCharacters'
+import type { Character } from './types'
 
 export default function App() {
   const [query, setQuery] = useState('')
   const { state, retry } = useCharacters(query)
+  // The selected character stays set after closing, so the dialog keeps its content while it fades out.
+  const [selected, setSelected] = useState<Character | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+
+  const openDetails = (character: Character) => {
+    setSelected(character)
+    setDialogOpen(true)
+  }
 
   return (
     <>
@@ -64,8 +74,14 @@ export default function App() {
         )}
 
         {state.status === 'success' && state.characters.length > 0 && (
-          <CharacterGrid characters={state.characters} />
+          <CharacterGrid characters={state.characters} onSelect={openDetails} />
         )}
+
+        <CharacterDetailsDialog
+          character={selected}
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+        />
       </Container>
     </>
   )

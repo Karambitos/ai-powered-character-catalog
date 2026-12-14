@@ -1,6 +1,7 @@
 import type { Character, CharacterPage } from './types'
 
 const statuses = ['Alive', 'Dead', 'unknown'] as const
+const genders = ['Male', 'Female', 'unknown'] as const
 
 export const characters: Character[] = Array.from({ length: 20 }, (_, index) => ({
   id: index + 1,
@@ -8,6 +9,10 @@ export const characters: Character[] = Array.from({ length: 20 }, (_, index) => 
   status: statuses[index % statuses.length],
   species: index % 2 === 0 ? 'Human' : 'Alien',
   image: `https://rickandmortyapi.com/api/character/avatar/${index + 1}.jpeg`,
+  type: index % 4 === 0 ? `Type ${index + 1}` : '',
+  gender: genders[index % genders.length],
+  origin: { name: index % 2 === 0 ? `Origin ${index + 1}` : 'unknown' },
+  location: { name: `Location ${index + 1}` },
 }))
 
 export const characterPage: CharacterPage = {
@@ -29,6 +34,10 @@ export const rickCharacters: Character[] = [
     status: 'Alive',
     species: 'Human',
     image: 'https://rickandmortyapi.com/api/character/avatar/1.jpeg',
+    type: '',
+    gender: 'Male',
+    origin: { name: 'Earth (C-137)' },
+    location: { name: 'Citadel of Ricks' },
   },
   {
     id: 8,
@@ -36,6 +45,10 @@ export const rickCharacters: Character[] = [
     status: 'Dead',
     species: 'Human',
     image: 'https://rickandmortyapi.com/api/character/avatar/8.jpeg',
+    type: '',
+    gender: 'Male',
+    origin: { name: 'unknown' },
+    location: { name: 'Citadel of Ricks' },
   },
 ]
 

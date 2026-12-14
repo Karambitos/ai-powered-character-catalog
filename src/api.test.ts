@@ -75,6 +75,44 @@ describe('fetchCharacters', () => {
     await expect(fetchCharacters()).rejects.toThrow('Request failed with status 500')
   })
 
+  it('keeps the detail fields and drops the fields the app does not use', async () => {
+    const apiCharacter = {
+      ...rickCharacters[0],
+      type: 'Genetic experiment',
+      origin: { name: 'Earth (C-137)', url: 'https://rickandmortyapi.com/api/location/1' },
+      location: { name: 'Citadel of Ricks', url: 'https://rickandmortyapi.com/api/location/3' },
+      episode: ['https://rickandmortyapi.com/api/episode/1'],
+      url: 'https://rickandmortyapi.com/api/character/1',
+      created: '2017-11-04T18:48:46.250Z',
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ ...rickSearchPage, results: [apiCharacter] })))
+
+    await expect(fetchCharacters()).resolves.toEqual([
+      {
+        ...rickCharacters[0],
+        type: 'Genetic experiment',
+        origin: { name: 'Earth (C-137)' },
+        location: { name: 'Citadel of Ricks' },
+      },
+    ])
+  })
+
+  it.each([
+    ['missing', {}],
+    ['null', { type: null, gender: null, origin: null, location: null }],
+    ['of the wrong type', { type: 1, gender: false, origin: 'Earth', location: { name: 3 } }],
+  ])('drops detail fields that are %s and still loads the character', async (_, details) => {
+    const { id, name, status, species, image } = rickCharacters[0]
+    const core = { id, name, status, species, image }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ ...rickSearchPage, results: [{ ...core, ...details }] })),
+    )
+
+    // toStrictEqual also fails on keys that are present with the value undefined.
+    await expect(fetchCharacters()).resolves.toStrictEqual([core])
+  })
+
   it.each([
     ['a body without results', { error: 'There is nothing here' }],
     ['a null body', null],

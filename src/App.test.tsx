@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { ThemeProvider } from '@mui/material/styles'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { theme } from './theme'
@@ -26,6 +26,23 @@ function requestedUrls(fetchMock: { mock: { calls: unknown[][] } }) {
 }
 
 const statusLabels = { Alive: 'Alive', Dead: 'Dead', unknown: 'Unknown' } as const
+
+async function openDetails(name: string) {
+  const heading = await screen.findByRole('heading', { name })
+  fireEvent.click(heading.closest('button') as HTMLElement)
+  return screen.findByRole('dialog', { name })
+}
+
+function detailPairs(dialog: HTMLElement) {
+  return Array.from(dialog.querySelectorAll('dt'), (label) => [
+    label.textContent,
+    label.nextElementSibling?.textContent,
+  ])
+}
+
+function waitForDialogToClose() {
+  return waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -325,6 +342,94 @@ describe('App', () => {
       expect(screen.getAllByRole('article')).toHaveLength(rickCharacters.length)
       await act(() => vi.advanceTimersByTimeAsync(300))
       expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('character details', () => {
+    it('opens the details of the clicked card without another request', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(characterPage))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<App />)
+
+      const dialog = await openDetails(characters[0].name)
+
+      const image = within(dialog).getByRole('img', { name: characters[0].name }) as HTMLImageElement
+      expect(image.src).toBe(characters[0].image)
+      expect(detailPairs(dialog)).toEqual([
+        ['Status', 'Alive'],
+        ['Species', 'Human'],
+        ['Type', 'Type 1'],
+        ['Gender', 'Male'],
+        ['Origin', 'Origin 1'],
+        ['Location', 'Location 1'],
+      ])
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['the Close button', (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))],
+      ['Escape', (dialog: HTMLElement) => fireEvent.keyDown(dialog, { key: 'Escape' })],
+      [
+        'a click outside the dialog',
+        (dialog: HTMLElement) => {
+          const outside = dialog.parentElement as HTMLElement
+          fireEvent.mouseDown(outside)
+          fireEvent.click(outside)
+        },
+      ],
+    ])('closes the details with %s', async (_, close) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(characterPage)))
+      render(<App />)
+
+      close(await openDetails(characters[0].name))
+
+      await waitForDialogToClose()
+      expect(screen.getAllByRole('article')).toHaveLength(20)
+    })
+
+    it('shows the data of the second character after the first one is closed', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(characterPage)))
+      render(<App />)
+
+      const first = await openDetails(characters[0].name)
+      fireEvent.click(within(first).getByRole('button', { name: 'Close' }))
+      await waitForDialogToClose()
+
+      const second = await openDetails(characters[1].name)
+
+      expect(within(second).getByRole('heading', { name: characters[1].name })).toBeTruthy()
+      expect(detailPairs(second)).toEqual([
+        ['Status', 'Dead'],
+        ['Species', 'Alien'],
+        ['Gender', 'Female'],
+        ['Origin', 'unknown'],
+        ['Location', 'Location 2'],
+      ])
+      expect(second.textContent).not.toContain(characters[0].name)
+      expect(second.textContent).not.toMatch(/undefined|null/i)
+    })
+
+    it('opens the details of a search result', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(jsonResponse(characterPage))
+          .mockResolvedValueOnce(jsonResponse(rickSearchPage)),
+      )
+      render(<App />)
+      await screen.findAllByRole('article')
+
+      searchFor('Rick')
+      const dialog = await openDetails('Adjudicator Rick')
+
+      expect(detailPairs(dialog)).toEqual([
+        ['Status', 'Dead'],
+        ['Species', 'Human'],
+        ['Gender', 'Male'],
+        ['Origin', 'unknown'],
+        ['Location', 'Citadel of Ricks'],
+      ])
     })
   })
 
