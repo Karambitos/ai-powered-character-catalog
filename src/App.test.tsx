@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
+import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { theme } from './theme'
 import {
   characterPage,
   characters,
@@ -32,6 +34,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
+  document.documentElement.classList.remove('light', 'dark')
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -344,5 +348,18 @@ describe('App', () => {
 
     expect(await screen.findByText('No characters available')).toBeTruthy()
     expect(screen.queryByText('No characters found')).toBeNull()
+  })
+
+  it('shows the "Dark mode" switch in the page header', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    render(
+      <ThemeProvider theme={theme} noSsr>
+        <App />
+      </ThemeProvider>,
+    )
+
+    const header = screen.getByRole('heading', { name: 'Character Catalog', level: 1 }).parentElement
+    expect(header).toBeTruthy()
+    expect(within(header as HTMLElement).getByRole('switch', { name: 'Dark mode' })).toBeTruthy()
   })
 })

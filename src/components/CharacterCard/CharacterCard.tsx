@@ -3,7 +3,7 @@ import CardContent from '@mui/material/CardContent'
 import CardMedia from '@mui/material/CardMedia'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
-import type { Character, CharacterStatus } from '../types'
+import type { Character, CharacterStatus } from '../../types'
 
 const statusColor: Record<CharacterStatus, 'success' | 'error' | 'default'> = {
   Alive: 'success',

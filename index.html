@@ -4,6 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Character Catalog</title>
+    <style>
+      html.light { color-scheme: light; }
+      html.dark { color-scheme: dark; }
+    </style>
+    <script>
+      // Apply the saved MUI color scheme before the bundle loads, to avoid a light flash.
+      // Keep in sync with src/theme.ts (class selector) and the MUI default storage key "mui-mode".
+      (function () {
+        try {
+          var mode = localStorage.getItem('mui-mode')
+          if (mode !== 'light' && mode !== 'dark') {
+            var prefersDark =
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches
+            mode = prefersDark ? 'dark' : 'light'
+          }
+          document.documentElement.classList.remove('light', 'dark')
+          document.documentElement.classList.add(mode)
+        } catch (error) {
+          // Storage can be unavailable (for example, blocked cookies); MUI applies the theme after mount.
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

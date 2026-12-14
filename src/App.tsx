@@ -8,6 +8,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import Typography from '@mui/material/Typography'
 import CharacterGrid from './components/CharacterGrid'
 import CharacterSearch from './components/CharacterSearch'
+import ThemeToggle from './components/ThemeToggle'
 import { useCharacters } from './hooks/useCharacters'
 
 export default function App() {
@@ -18,9 +19,22 @@ export default function App() {
     <>
       <CssBaseline />
       <Container component="main" maxWidth="xl" sx={{ py: 4 }}>
-        <Typography component="h1" variant="h4" gutterBottom>
-          Character Catalog
-        </Typography>
+        <Box
+          component="header"
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+            mb: 2,
+          }}
+        >
+          <Typography component="h1" variant="h4">
+            Character Catalog
+          </Typography>
+          <ThemeToggle />
+        </Box>
 
         <CharacterSearch value={query} onChange={setQuery} />
 

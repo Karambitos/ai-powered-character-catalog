@@ -261,3 +261,153 @@ Before any code change, add a `## Feature 2` section to `NOTES.md` after Feature
 - З тимчасово зламаним шляхом API перезавантажив сторінку: error alert «Failed to load characters. Please try again later.»; після введення «Rick» — «No characters found» замість помилки (обмеження 404).
 - З тимчасово неіснуючим host перезавантажив сторінку і ввів «Rick»: error alert без «No characters found»; у консолі `Failed to load characters TypeError: Failed to fetch`.
 - Змінив розмір вікна: 1 колонка при ширині 245 px, 2 колонки при 845–885 px; ширину 1400 px встановити не вдалося.
+
+## Feature 3
+
+### Prompt
+
+Додай перемикач світлої і темної теми.
+
+Використовуй нативну систему темізації Material UI та наявні залежності проєкту. Не створюй власний механізм темізації, якщо Material UI вже надає необхідну функціональність.
+
+Вибрана тема зберігається після перезавантаження сторінки.
+
+Готово, коли: тема перемикаєтся 
+
+- У верхній частині сторінки є перемикач світлої і темної теми.
+- У світлій темі використовуються світлі поверхні та контрастний темний текст.
+- У темній темі використовуються темні поверхні та контрастний світлий текст..
+- Після перемикання теми та перезавантаження сторінки тема зберігається.
+
+Додай автоматизовані тести для перемикання та збереження теми. Використовуй наявну тестову інфраструктуру.
+
+Не додавай нові залежності без необхідності. Не реалізовуй модальне вікно з деталями персонажа на цьому етапі.
+
+Перевір результат у браузері: покажи, що перевірив, що побачив і чого не перевірив.
+Якщо в консолі є помилки, наведи їх.
+Перед планом спитай мене про все, що незрозуміло.
+Після затвердження плану спершу створи в NOTES.md розділ «Feature 3» з підрозділами Prompt, Plan changes і Plan.
+У Prompt встав цей промпт без змін.
+У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Plan: Feature 3 — Light/dark theme toggle
+
+##### Context
+The catalog (Features 1–2) uses MUI 9.6.0 with only `CssBaseline` and no `ThemeProvider`, so it always renders the default light theme. Feature 3 adds a light/dark toggle at the top of the page. The chosen theme must survive a page reload. The implementation uses MUI's native color-scheme system (`createTheme({ colorSchemes })`, `ThemeProvider`, `useColorScheme`), which already stores the mode in `localStorage`. No new dependencies. The character details modal is out of scope.
+
+User decisions:
+- Control: MUI `Switch` with the label "Dark mode" (no icons, no `@mui/icons-material`).
+- First visit (nothing stored): follow the OS setting (`prefers-color-scheme`). The switch shows the actual theme. A click stores an explicit `light` or `dark`.
+- Placement: in the heading row, "Character Catalog" on the left, the switch on the right.
+
+Verified in `node_modules` (read-only):
+- `ThemeProvider` supports `noSsr` and `modeStorageKey`. Default storage key is `mui-mode`.
+- `useCurrentColorScheme` returns `mode: undefined` until mounted unless `noSsr` is set. It guards `window.matchMedia` (jsdom has none).
+- `@mui/icons-material` is in `node_modules` but not in `package.json` or `pnpm-lock.yaml`. It is not used.
+
+##### Step 0 — NOTES.md
+Before any code change, add a `## Feature 3` section to `NOTES.md` after Feature 2, with subsections `### Prompt` (the prompt verbatim), `### Plan changes` (Ukrainian list of requested plan changes, or `None`), `### Plan` (this approved plan, with headings shifted three levels down: `#` → `####`, `##` → `#####`).
+
+##### Step 1 — Theme (`src/theme.ts`)
+- `export const theme = createTheme({ cssVariables: { colorSchemeSelector: 'class' }, colorSchemes: { light: true, dark: true } })`.
+- Default MUI palettes: light = light surfaces (`background.default` #fff) and dark text (`text.primary` rgba(0,0,0,0.87)); dark = dark surfaces (#121212) and light text (#fff). No custom colors.
+- `colorSchemeSelector: 'class'` puts `.light` / `.dark` on `<html>`, so manual switching works with CSS variables.
+
+##### Step 2 — Provider (`src/main.tsx`)
+- Wrap `<App />` in `<ThemeProvider theme={theme} noSsr>` (MUI default `defaultMode="system"`, storage key `mui-mode`).
+- `noSsr` makes `mode` available on the first render (client-only SPA), so the switch does not flicker.
+- `CssBaseline` stays in `App.tsx`; with `colorSchemes` it applies the page background, text color and `color-scheme` per mode.
+
+##### Step 3 — Toggle (`src/components/ThemeToggle.tsx`)
+- `const { mode, systemMode, setMode } = useColorScheme()`.
+- `const resolved = mode === 'system' ? systemMode : mode`; `checked = resolved === 'dark'`.
+- `FormControlLabel` + `Switch`, label "Dark mode"; `onChange={(_, checked) => setMode(checked ? 'dark' : 'light')}`.
+- If `mode` is `undefined` (should not happen with `noSsr`), render nothing.
+
+##### Step 4 — Layout (`src/App.tsx`)
+- Wrap the heading and the toggle in a `Box` with `display: flex`, `justifyContent: space-between`, `alignItems: center`, `gap`, `flexWrap: wrap`. Keep the existing `h1` text and the rest of the page unchanged.
+
+##### Step 5 — Tests (Vitest + Testing Library, existing setup, no new deps)
+- New `src/components/ThemeToggle.test.tsx` renders `<ThemeProvider theme={theme} noSsr><ThemeToggle /></ThemeProvider>`; `localStorage.clear()` and remove `light`/`dark` classes from `<html>` in `beforeEach`/`afterEach`:
+  1. Shows a switch named "Dark mode", unchecked when nothing is stored (jsdom has no `matchMedia` → system resolves to light).
+  2. Click → switch checked, `localStorage['mui-mode'] === 'dark'`, `<html>` has class `dark`.
+  3. Click again → unchecked, `localStorage['mui-mode'] === 'light'`, `<html>` has class `light`.
+  4. Persistence: set `localStorage['mui-mode'] = 'dark'`, render, switch is checked and `<html>` has class `dark`; unmount and render again (simulated reload) → still dark.
+  5. System preference: stub `window.matchMedia` to match `(prefers-color-scheme: dark)`, nothing stored → switch checked.
+- `src/App.test.tsx`: one new test renders `App` inside the same `ThemeProvider` and checks that the switch "Dark mode" is shown next to the "Character Catalog" heading. Existing tests render `App` without the provider; there the toggle renders nothing, and they keep passing unchanged.
+
+##### Step 6 — Verification
+1. `pnpm test`, `pnpm build`.
+2. Start `pnpm dev` in background; open it in Chrome (Claude in Chrome, new tab).
+3. Screenshot the light theme: light background, dark text, cards light.
+4. Click the switch → dark background, light text, cards dark. Read `localStorage['mui-mode']` and `<html>` class via JS.
+5. Reload → the theme stays dark and the switch stays on. Switch back to light, reload → light stays.
+6. Search field, cards, status chips, alerts still readable in both themes.
+7. Read console messages; report errors and warnings verbatim.
+8. Not checkable reliably: first-visit behavior for each OS setting (I cannot change the OS setting; covered by the unit test with a stubbed `matchMedia`).
+9. Stop only the dev server I started.
+
+##### Decisions / assumptions
+- No flash-prevention script (`InitColorSchemeScript`) in `index.html`: the page is blank until React mounts, so a short light flash before the dark theme is possible. Can be added later if needed.
+- Default MUI light/dark palettes; no custom colors.
+- Storage key: MUI default `mui-mode`.
+- No commit unless requested.
+
+### Component structure
+
+Після затвердження плану й реалізації користувач попросив згрупувати компоненти по папках.
+
+- Кожен компонент лежить у власній папці `src/components/<Name>/`: `<Name>.tsx`, тест `<Name>.test.tsx` (якщо є) і `index.ts` з `export { default } from './<Name>'`.
+- Перенесено `CharacterCard`, `CharacterGrid`, `CharacterSearch` і `ThemeToggle`. Шляхи з плану `src/components/ThemeToggle.tsx` і `src/components/ThemeToggle.test.tsx` тепер `src/components/ThemeToggle/ThemeToggle.tsx` і `src/components/ThemeToggle/ThemeToggle.test.tsx`.
+- Імпорти в `App.tsx` не змінилися (`./components/<Name>` веде на `index.ts`).
+- `src/theme.ts` залишився в `src/`.
+
+### Code review
+
+`/code-review` перевірив незакомічені зміни і знайшов 4 проблеми. Усі рівня nit, жодна не блокує merge.
+
+1. **Nit.** `src/main.tsx:15`: якщо збережена або системна тема темна, під час завантаження на мить видно світлу сторінку. Клас `.dark` з'являється на `<html>` лише після mount React. Рішення: виправити.
+2. **Nit.** `src/App.tsx:32`: перемикач «Dark mode» не вирівняний по вертикалі із заголовком «Character Catalog». `gutterBottom` в `h1` усередині flex-рядка з `alignItems: center` зсуває перемикач вище центру тексту. Рішення: виправити.
+3. **Nit.** `src/components/CharacterCard/CharacterCard.tsx:6`: reviewer вважав перенесення компонентів у папки зайвим рефакторингом поза планом. Знахідка недійсна: перенесення користувач попросив окремо. Рішення: не виправляти.
+4. **Nit.** `NOTES.md:314`: шляхи до `ThemeToggle` у плані не відповідають файлам, а перенесення інших компонентів ніде не записане. Рішення: записати перенесення в окремий підрозділ (`### Component structure`), розділ Plan не змінювати.
+
+### After review
+
+- Виправити знахідки 1 і 2.
+- Записати перенесення компонентів в окремий підрозділ NOTES.md.
+- Пояснити, на чому зупинилася робота після перерваної команди.
+- Продовжити виправлення. Падіння regression-тесту без виправлення перевірено без `git stash`: тест написано й запущено до зміни `index.html`.
+
+### Browser check
+
+Перевірки в Chrome на `http://localhost:5173/`, ОС у темному режимі. Перенесення компонентів у папки в браузері не перевірялося: хеш bundle після перенесення не змінився.
+
+До виправлень після code review:
+
+- Очистив `mui-mode` і перезавантажив сторінку: темна тема, перемикач увімкнений, фон `rgb(18, 18, 18)`, текст `rgb(255, 255, 255)`, на `<html>` клас `dark`. MUI записав `mui-mode = system`.
+- Клікнув перемикач: світла тема, фон і картки `rgb(255, 255, 255)`, текст `rgba(0, 0, 0, 0.87)`, збережено `light`.
+- Перезавантажив: світла тема залишилася, хоча ОС у темному режимі.
+- Клікнув перемикач і перезавантажив: темна тема залишилася, перемикач увімкнений, збережено `dark`.
+- Увів «zzzqqq» у темній темі: alert «No characters found» читається на темному фоні.
+- Консоль: помилок немає; одне очікуване попередження `No characters found for name "zzzqqq" (HTTP 404: https://rickandmortyapi.com/api/character?name=zzzqqq)`.
+
+Після виправлень 1 і 2:
+
+- Script із `index.html` стоїть у `<head>` перед module scripts. Якщо виконати лише його з `mui-mode = dark`, на `<html>` з'являється клас `dark` і `color-scheme: dark`.
+- Перезавантажив сторінку з `dark`: фон `rgb(18, 18, 18)`, перемикач увімкнений.
+- Центри `h1` і перемикача збігаються (52.99 px); між заголовком і полем пошуку 16 px.
+- Консоль: лише `[vite] connecting...` і `[vite] connected.`, помилок немає.
+
+Не перевірено:
+
+- Перший візит зі світлою темою ОС (покрито лише unit-тестами з підміненим `matchMedia`).
+- Сам спалах на повільному завантаженні; перевірено лише, що script ставить клас до завантаження bundle.
+- Вузька ширина вікна, коли рядок заголовка переноситься; скриншоти лише при ширині 1440 px.
+- Контраст за WCAG не вимірювався.

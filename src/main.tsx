@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ThemeProvider } from '@mui/material/styles'
 import App from './App'
+import { theme } from './theme'
 
 const root = document.getElementById('root')
 
@@ -10,6 +12,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ThemeProvider theme={theme} noSsr>
+      <App />
+    </ThemeProvider>
   </StrictMode>,
 )

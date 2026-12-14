@@ -1,6 +1,6 @@
 import Grid from '@mui/material/Grid'
-import type { Character } from '../types'
-import CharacterCard from './CharacterCard'
+import type { Character } from '../../types'
+import CharacterCard from '../CharacterCard'
 
 interface CharacterGridProps {
   characters: Character[]
