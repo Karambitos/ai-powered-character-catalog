@@ -103,7 +103,12 @@ Before any code change, add a `## Feature 1` section to `NOTES.md` with subsecti
 
 ### Browser check
 
-None
+Перевірку зроблено пізніше, після комітів усіх фіч, в окремій сесії, на поточному коді в Chrome на `http://localhost:5173/`.
+
+- Відкрив сторінку: 20 карток; перша «Rick Sanchez» із зображенням (alt «Rick Sanchez»), chip «Alive» і «Species: Human».
+- З тимчасовою затримкою 5 с у `fetchCharacters` перезавантажив сторінку: через 1 с видно spinner «Loading characters», карток немає.
+- З тимчасово зламаним шляхом API перезавантажив сторінку: error alert «Failed to load characters. Please try again later.» з кнопкою «Retry», карток немає; у консолі `Failed to load characters Error: Request failed with status 404`.
+- Повернув зміни в `src/api.ts` (`git checkout`) і перезавантажив сторінку: знову 20 карток, alert немає.
 
 ## Feature 2
 
@@ -533,7 +538,7 @@ Before any code change, add a `## Feature 4` section to `NOTES.md` after Feature
 9. Stop only the dev server I started.
 
 ##### Decisions / assumptions
-- `CardActionArea` sits inside `h2`, not around it, so the heading stays in screen-reader heading navigation. The button's accessible name is the character name. A `::after` layer stretches the click target over the whole card.
+- `CardActionArea` puts `h2` inside a `<button>`. This is the MUI demo pattern, but strict HTML does not allow headings inside buttons. The button's accessible name is the card text (name, status, species).
 - The name appears once, in the dialog title. There is no separate "Name" row.
 - Origin and Location show only `name`, without links.
 - The dialog does not close itself when the search changes. The modal blocks the search field while it is open.
@@ -551,4 +556,15 @@ Before any code change, add a `## Feature 4` section to `NOTES.md` after Feature
 
 ### Browser check
 
-None
+Перевірку зроблено пізніше, після коміту фічі, в окремій сесії, на коді коміту `a56a8d2` у Chrome на `http://localhost:5173/`.
+
+- У темній темі клікнув картку «Rick Sanchez»: вікно з назвою «Rick Sanchez», зображенням і рядками Status «Alive», Species «Human», Gender «Male», Origin «Earth (C-137)», Location «Citadel of Ricks»; рядка Type немає (у Rick він порожній); тексту «undefined» і «null» немає; фон вікна темний.
+- Клікнув «Close»: вікно закрилося.
+- Знову відкрив «Rick Sanchez» і натиснув Escape: вікно закрилося.
+- Клікнув картку «Morty Smith»: вікно з назвою «Morty Smith», Origin «unknown», Location «Citadel of Ricks», тобто дані Morty, а не Rick.
+- Клікнув поза вікном (на backdrop): вікно закрилося.
+- Вимкнув «Dark mode» і клікнув картку «Abradolf Lincler»: вікно у світлій темі (фон `rgb(255, 255, 255)`, текст `rgba(0, 0, 0, 0.87)`), Status «Unknown», Type «Genetic experiment», Origin «Earth (Replacement Dimension)», Location «Testicle Monster Dimension».
+- Натиснув Escape: вікно закрилося.
+- Консоль: лише `[vite] connecting...` і `[vite] connected.`, помилок немає.
+
+Не перевірено: відкриття вікна з результатів пошуку, вузька ширина вікна, навігація з клавіатури (Tab, Enter).
